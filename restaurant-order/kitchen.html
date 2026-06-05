@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kitchen Dashboard</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #111;
+      color: #fff;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 0 auto 20px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      border: 1px solid #444;
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: #1b1b1b;
+      font-weight: 700;
+    }
+    .status-pill.open {
+      color: #2ecc71;
+      border-color: #2ecc71;
+    }
+    .status-pill.closed {
+      color: #f1c40f;
+      border-color: #f1c40f;
+    }
+    .order {
+      background: #222;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 15px;
+      transition: all 0.3s ease;
+      white-space: pre-line;
+    }
+    .order.new {
+      border-left: 6px solid #f1c40f;
+    }
+    .order.completed {
+      border-left: 6px solid #2ecc71;
+      opacity: 0.8;
+    }
+    button {
+      background: #0a84ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      cursor: pointer;
+      margin-top: 5px;
+      transition: background 0.3s ease;
+    }
+    button:hover:not(:disabled) {
+      background: #0066cc;
+    }
+    button:disabled {
+      background: #444;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <h1>Kitchen Orders</h1>
+  <div class="controls">
+    <span id="orderingState" class="status-pill">Checking ordering status...</span>
+    <button id="toggleOrdering" type="button">Toggle Ordering</button>
+  </div>
+  <div id="orders"></div>
+
+  <script>
+    const sheetId = "your-google-sheet-id-here"; // Replace with your actual Google Sheet ID
+    const apiKey = "your-google-api-key-here"; // Replace with your actual Google API key
+    const updateUrl = "your google apps script deployment web app url here"; // Replace with your actual web app URL
+    let orderingOpen = true;
+
+    function todayCompact() {
+      const now = new Date();
+      return [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('');
+    }
+
+    function dateKeyFromTimestamp(value) {
+      const text = String(value || '').trim();
+      const slashDate = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+
+      if (slashDate) {
+        return [
+          slashDate[3],
+          slashDate[2].padStart(2, '0'),
+          slashDate[1].padStart(2, '0'),
+        ].join('');
+      }
+
+      const parsed = new Date(text);
+
+      if (Number.isNaN(parsed.getTime())) {
+        return '';
+      }
+
+      return [
+        parsed.getFullYear(),
+        String(parsed.getMonth() + 1).padStart(2, '0'),
+        String(parsed.getDate()).padStart(2, '0'),
+      ].join('');
+    }
+
+    function rowIsToday(row, headers) {
+      const getCell = (headerName) => {
+        const index = headers.indexOf(headerName);
+        return index >= 0 ? row[index] || '' : '';
+      };
+      const orderId = getCell('Order ID');
+      const orderIdMatch = String(orderId).match(/^AO-(\d{8})-/);
+
+      if (orderIdMatch) {
+        return orderIdMatch[1] === todayCompact();
+      }
+
+      return dateKeyFromTimestamp(getCell('Timestamp')) === todayCompact();
+    }
+
+    function renderOrderingState() {
+      const state = document.getElementById('orderingState');
+      const toggle = document.getElementById('toggleOrdering');
+      state.textContent = orderingOpen ? 'Ordering Open' : 'Ordering Closed';
+      state.className = `status-pill ${orderingOpen ? 'open' : 'closed'}`;
+      toggle.textContent = orderingOpen ? 'Close Ordering' : 'Open Ordering';
+    }
+
+    async function loadOrderingState() {
+      try {
+        const res = await fetch(`${updateUrl}?action=status`);
+        const data = await res.json();
+        orderingOpen = data.orderingOpen !== false;
+        renderOrderingState();
+      } catch (error) {
+        console.error('Failed to load ordering status:', error);
+      }
+    }
+
+    async function setOrderingState(open) {
+      const toggle = document.getElementById('toggleOrdering');
+      toggle.disabled = true;
+
+      try {
+        const res = await fetch(`${updateUrl}?action=setOrdering&open=${open}`);
+        const data = await res.json();
+        orderingOpen = data.orderingOpen !== false;
+        renderOrderingState();
+      } catch (error) {
+        alert('Failed to update ordering status.');
+      } finally {
+        toggle.disabled = false;
+      }
+    }
+
+    async function loadOrders() {
+      const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Sheet1?alt=json&key=${apiKey}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const headers = data.values[0] || [];
+      const values = data.values
+        .slice(1)
+        .map((row, index) => {
+          row.sheetRow = index + 2;
+          return row;
+        })
+        .filter((row) => rowIsToday(row, headers));
+
+      function getCell(row, headerName) {
+        const index = headers.indexOf(headerName);
+        return index >= 0 ? row[index] || '' : '';
+      }
+
+      function appendLine(container, nodeOrText) {
+        if (typeof nodeOrText === 'string') {
+          container.appendChild(document.createTextNode(nodeOrText));
+        } else {
+          container.appendChild(nodeOrText);
+        }
+
+        container.appendChild(document.createElement('br'));
+      }
+
+      const container = document.getElementById('orders');
+      container.innerHTML = '';
+
+      values.forEach((row, i) => {
+        const orderNumber = getCell(row, 'Order Number');
+        const orderId = getCell(row, 'Order ID');
+        const name = getCell(row, 'Name');
+        const phone = getCell(row, 'Phone');
+        const email = getCell(row, 'Email');
+        const time = getCell(row, 'Time');
+        const details = getCell(row, 'Order Details');
+        const total = getCell(row, 'Total');
+        const status = getCell(row, 'Status');
+
+        const div = document.createElement('div');
+        div.className = `order ${status === 'Completed' ? 'completed' : 'new'}`;
+
+        const title = document.createElement('strong');
+        title.textContent = `Order ${orderNumber || i + 1}`;
+        appendLine(div, title);
+
+        if (orderId) {
+          appendLine(div, `ID: ${orderId}`);
+        }
+
+        const customer = document.createElement('strong');
+        customer.textContent = name;
+        div.append(customer, document.createTextNode(` (${phone})`), document.createElement('br'));
+
+        if (email) {
+          appendLine(div, email);
+        }
+
+        const timeElement = document.createElement('em');
+        timeElement.textContent = time;
+        appendLine(div, timeElement);
+        appendLine(div, details || '');
+
+        const totalElement = document.createElement('b');
+        totalElement.textContent = total;
+        appendLine(div, totalElement);
+
+        const statusElement = document.createElement('span');
+        statusElement.textContent = status || 'New';
+        div.append(document.createTextNode('Status: '), statusElement, document.createElement('br'));
+
+        const button = document.createElement('button');
+        button.textContent = 'Mark Completed';
+        button.disabled = status === 'Completed';
+        button.addEventListener('click', (event) => markCompleted(row.sheetRow, event));
+        div.appendChild(button);
+
+        container.appendChild(div);
+      });
+
+      if (values.length === 0) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No orders for today yet.';
+        container.appendChild(empty);
+      }
+    }
+
+    async function markCompleted(row, event) {
+      const button = event.target;
+      button.disabled = true;
+      button.textContent = "Completed...";
+      button.style.background = "#444";
+
+      const res = await fetch(`${updateUrl}?row=${row}&status=Completed`);
+
+      if (res.ok) {
+        button.textContent = "Done";
+        button.style.background = "#2ecc71";
+        button.style.cursor = "not-allowed";
+        await new Promise(r => setTimeout(r, 800));
+        await loadOrders();
+      } else {
+        alert("Failed to update status!");
+        button.disabled = false;
+        button.textContent = "Mark Completed";
+      }
+    }
+
+    document.getElementById('toggleOrdering').addEventListener('click', () => {
+      setOrderingState(!orderingOpen);
+    });
+
+    loadOrderingState();
+    loadOrders();
+    setInterval(loadOrders, 10000);
+    setInterval(loadOrderingState, 30000);
+  </script>
+</body>
+</html>

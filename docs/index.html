@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alisan Oriental Ordering</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <img class="restaurant-logo" src="assets/alisan-oriental-logo.png" alt="Alisan Oriental logo" />
+    <div>
+      <p class="eyebrow">Online ordering</p>
+      <h1>Alisan Oriental</h1>
+    </div>
+  </header>
+
+  <main class="ordering-layout">
+    <section class="menu-panel" aria-labelledby="menu-title">
+      <div class="section-heading">
+        <h2 id="menu-title">Menu</h2>
+        <p>Choose a category, select any options, then add dishes to your basket.</p>
+        <p id="orderingStatus" class="ordering-status" hidden></p>
+      </div>
+
+      <nav id="categoryNav" class="category-nav" aria-label="Menu categories"></nav>
+      <div id="menu" class="menu-list"></div>
+    </section>
+
+    <aside class="basket-panel" aria-labelledby="basket-title">
+      <h2 id="basket-title">Your Basket</h2>
+      <ul id="cart" class="cart-list"></ul>
+      <p id="emptyCart" class="empty-cart">Your basket is empty.</p>
+      <p id="total" class="total">Total: €0.00</p>
+
+      <form id="orderForm" class="order-form">
+        <label>
+          Name
+          <input type="text" id="name" required />
+        </label>
+
+        <label>
+          Phone
+          <input type="tel" id="phone" required />
+        </label>
+
+        <label>
+          Email
+          <input type="email" id="email" required />
+        </label>
+
+        <label>
+          Pickup/Delivery Time
+          <input type="time" id="time" required />
+        </label>
+
+        <p id="formStatus" class="form-status" hidden></p>
+        <button type="submit" class="submit-button">Submit Order</button>
+      </form>
+    </aside>
+  </main>
+
+  <section id="orderConfirmation" class="confirmation-panel" hidden aria-live="polite">
+    <div class="confirmation-card">
+      <p class="eyebrow">Order submitted</p>
+      <h2>Thank you, <span id="confirmationName"></span></h2>
+      <p class="confirmation-copy">
+        Your order has been received. A confirmation email and order number will be sent to the address below.
+      </p>
+
+      <dl class="confirmation-details">
+        <div>
+          <dt>Order Number</dt>
+          <dd id="confirmationOrderNumber"></dd>
+        </div>
+        <div>
+          <dt>Phone</dt>
+          <dd id="confirmationPhone"></dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="confirmationEmail"></dd>
+        </div>
+        <div>
+          <dt>Pickup/Delivery Time</dt>
+          <dd id="confirmationTime"></dd>
+        </div>
+      </dl>
+
+      <h3>Order Details</h3>
+      <ul id="confirmationItems" class="confirmation-items"></ul>
+      <p id="confirmationTotal" class="total"></p>
+
+      <button id="startNewOrder" type="button">Start Another Order</button>
+    </div>
+  </section>
+
+  <script src="script.js"></script>
+</body>
+</html>
